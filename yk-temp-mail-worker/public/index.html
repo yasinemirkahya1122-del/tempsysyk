@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YK TEMP MAIL — Geçici e-posta</title>
+<meta name="description" content="Davetli kullanıcılar için geçici e-posta servisi.">
+<meta name="theme-color" content="#050a18">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23061326'/%3E%3Cpath d='M14 22l18 14 18-14' fill='none' stroke='%232de2e6' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='12' y='18' width='40' height='28' rx='6' fill='none' stroke='%232de2e6' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="logo" href="/" aria-label="YK TEMP MAIL">
+    <span class="logo-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="logo-text">YK <b>TEMP</b> MAIL</span>
+  </a>
+  <div class="top-right">
+    <span class="pill user" id="userChip" hidden title="Giriş yapılan hesap"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5 8-5s6.5 1 8 5"/></svg><span id="userName"></span></span>
+    <button class="btn ghost small" id="adminBtn" type="button" hidden>Yönetim</button>
+    <button class="btn ghost small" id="logoutBtn" type="button" hidden>Çıkış</button>
+    <span class="pill live" id="livePill" hidden title="Gelen kutusu yalnızca sen yenileyince güncellenir"><span class="dot"></span><span id="liveText">Bağlanıyor…</span></span>
+    <span class="pill" id="expiryPill" hidden title="Bu adres süresi dolunca silinir">
+      <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span id="expiryText">—</span>
+    </span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Giriş ekranı: site açıldığında ilk bu görünür; hesapları yalnızca yönetici açar -->
+  <section class="card-stage" id="loginView" hidden aria-labelledby="loginTitle">
+    <div class="tilt glass login-card" id="loginCard">
+      <div class="glare" aria-hidden="true"></div>
+      <h1 id="loginTitle">Giriş yap</h1>
+      <p class="sub">Bu servis yalnızca yönetici tarafından oluşturulan hesaplara açıktır.</p>
+      <form id="loginForm" novalidate>
+        <label class="field"><span>Kullanıcı adı</span>
+          <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64" required>
+        </label>
+        <label class="field"><span>Şifre</span>
+          <input id="loginPass" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <p class="form-msg" id="loginMsg" role="alert"></p>
+        <button class="btn primary wide" id="loginBtn" type="submit">Giriş yap</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Posta kutusu ekranı -->
+  <div id="mailView" class="view" hidden>
+  <!-- E-posta adresi kartı -->
+  <section class="card-stage" aria-labelledby="addrLabel">
+    <div class="tilt glass addr-card" id="addrCard">
+      <div class="glare" aria-hidden="true"></div>
+      <div class="addr-head">
+        <h1 id="addrLabel">Geçici e-posta adresin</h1>
+        
+      </div>
+      <div class="addr-row">
+        <output class="addr" id="addr" aria-live="polite"><span class="skeleton">oluşturuluyor…</span></output>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="copyBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" class="ic"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+          <span>Kopyala</span>
+        </button>
+        <button class="btn ghost danger" id="renewBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" class="ic"><path d="M12 5v14M5 12h14"/></svg>
+          <span id="renewText">Yeni adres</span>
+        </button>
+      </div>
+      <p class="hint" id="renewHint">Yeni adres, ilk e-posta geldikten sonra açılır.</p>
+    </div>
+  </section>
+
+  <!-- Gelen kutusu -->
+  <section class="inbox glass" id="inbox" data-view="list" aria-label="Gelen kutusu">
+    <div class="pane list-pane">
+      <div class="pane-head">
+        <h2>Gelen kutusu <span class="count" id="count">0</span></h2>
+      </div>
+      <div class="refresh-row">
+        <button class="btn primary small" id="refreshBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" class="ic spin-target"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>
+          <span>Yenile</span>
+        </button>
+        <span class="refresh-hint">Gelen e-postaları görmek için yenileyin.</span>
+      </div>
+      <ul class="msgs" id="msgList" role="list"></ul>
+      <div class="empty" id="empty">
+        <div class="env3d" aria-hidden="true">
+          <div class="env"><div class="e-back"></div><div class="e-paper"><u></u><u></u><u></u></div><div class="e-front"></div><div class="e-flap"><span class="f"></span><span class="b"></span></div></div>
+          <div class="shadow"></div>
+        </div>
+        <h3>Henüz e-posta yok</h3>
+        <p>Yukarıdaki adresi bir siteye yaz. Gelen mesaj burada kendiliğinden belirir.</p>
+      </div>
+      <div class="loading" id="loading" aria-label="Yükleniyor"><i></i><i></i><i></i></div>
+    </div>
+
+    <article class="pane read-pane" id="reader" aria-live="polite">
+      <div class="reader-empty" id="readerEmpty">
+        <svg viewBox="0 0 24 24" class="ic big"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 8l8 6 8-6"/></svg>
+        <p>Okumak için soldan bir e-posta seç.</p>
+      </div>
+      <div class="reader-body" id="readerBody" hidden>
+        <div class="reader-bar">
+          <button class="btn ghost small" id="backBtn" type="button">
+            <svg viewBox="0 0 24 24" class="ic"><path d="M15 5l-7 7 7 7"/></svg><span>Geri</span>
+          </button>
+        </div>
+        <h2 class="r-subject" id="rSubject"></h2>
+        <dl class="r-meta">
+          <div><dt>Gönderen</dt><dd id="rFrom"></dd></div>
+          <div><dt>Tarih</dt><dd id="rDate"></dd></div>
+        </dl>
+        <div class="code-box" id="codeBox" hidden>
+          <span>Doğrulama kodu</span><code id="codeVal"></code>
+          <button class="btn primary small" id="codeCopy" type="button">Kodu kopyala</button>
+        </div>
+        <div class="r-content" id="rBody" tabindex="0"></div>
+      </div>
+    </article>
+  </section>
+  </div>
+
+  <!-- Yönetim paneli (yalnızca admin; sunucu da her istekte yetkiyi doğrular) -->
+  <section class="admin" id="adminView" hidden aria-labelledby="adminTitle">
+    <div class="glass panel">
+      <h1 id="adminTitle">Yönetim paneli</h1>
+      <p class="sub">Yeni hesap oluştur. Herkese açık kayıt yoktur; hesapları yalnızca sen açarsın.</p>
+      <form id="createForm" class="grid-form" autocomplete="off" novalidate>
+        <label class="field"><span>Kullanıcı adı</span>
+          <input id="newUser" type="text" maxlength="64" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        </label>
+        <label class="field"><span>Şifre (en az 10 karakter)</span>
+          <input id="newPass" type="password" maxlength="128" autocomplete="new-password" required>
+        </label>
+        <button class="btn primary" id="createBtn" type="submit">Hesap oluştur</button>
+      </form>
+      <p class="form-msg" id="createMsg" role="alert"></p>
+    </div>
+    <div class="glass panel">
+      <div class="pane-head flush"><h2>Kullanıcılar <span class="count" id="userCount">0</span></h2></div>
+      <ul class="users" id="userList" role="list"></ul>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Reklamsız · Yalnızca davetli hesaplar · 7 gün sonra otomatik silinir</span>
+    <span>Proje sahibi: Yasin Emir Kahya</span>
+  </footer>
+</main>
+
+<dialog id="confirm" class="glass dlg">
+  <form method="dialog">
+    <h3>Yeni adres oluşturulsun mu?</h3>
+    <p>Mevcut adresin ve içindeki <b>tüm mesajlar kalıcı olarak silinir</b>. Bu işlem geri alınamaz.</p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Vazgeç</button>
+      <button class="btn primary" value="ok" id="confirmOk">Evet, yenile</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="adminDlg" class="glass dlg">
+  <form method="dialog" id="adminDlgForm" novalidate>
+    <h3 id="adminDlgTitle"></h3>
+    <p id="adminDlgText"></p>
+    <label class="field" id="adminDlgField" hidden><span>Yeni şifre (en az 10 karakter)</span>
+      <input id="adminDlgPass" type="password" maxlength="128" autocomplete="new-password">
+    </label>
+    <p class="form-msg" id="adminDlgErr" role="alert"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel" formnovalidate>Vazgeç</button>
+      <button class="btn primary" value="ok" id="adminDlgOk">Tamam</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem;color:#fff">YK TEMP MAIL için JavaScript gerekli.</p></noscript>
+<script src="/scene.js" defer></script>
+<script src="/app.js" defer></script>
+</body>
+</html>
